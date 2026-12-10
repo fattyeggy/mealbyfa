@@ -251,6 +251,48 @@ public class WeChatApiClient {
         }
     }
 
+    /** 生成无限制小程序菊花码 (wxa/getwxacodeunlimit)。 */
+    public byte[] getUnlimitedWxacode(String scene, String page, String envVersion, boolean checkPath) {
+        String appId = properties.getWx().getAppId();
+        String secret = properties.getWx().getAppSecret();
+        if (appId == null || appId.isBlank() || secret == null || secret.isBlank()) {
+            throw new ServiceException(ErrorCode.BAD_REQUEST,
+                    "当前环境未配置微信 AppID/AppSecret，可先在热敏排版处拖入本地生成的菊花码");
+        }
+        String token = accessToken();
+        String url = "https://api.weixin.qq.com/wxa/getwxacodeunlimit?access_token=" + enc(token);
+        try {
+            java.util.Map<String, Object> bodyMap = new java.util.LinkedHashMap<>();
+            bodyMap.put("scene", scene);
+            bodyMap.put("page", page);
+            bodyMap.put("env_version", envVersion);
+            bodyMap.put("width", 430);
+            bodyMap.put("check_path", checkPath);
+            String payload = objectMapper.writeValueAsString(bodyMap);
+            HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+                    .timeout(Duration.ofSeconds(12))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(payload, StandardCharsets.UTF_8))
+                    .build();
+            HttpResponse<byte[]> response = httpClient.send(request, HttpResponse.BodyHandlers.ofByteArray());
+            byte[] raw = response.body();
+            String contentType = response.headers().firstValue("Content-Type").orElse("").toLowerCase();
+            if (contentType.contains("application/json") || (raw.length > 0 && raw[0] == '{')) {
+                JsonNode err = objectMapper.readTree(raw);
+                int errcode = err.path("errcode").asInt(-1);
+                String errmsg = err.path("errmsg").asText("未知错误");
+                throw new ServiceException(ErrorCode.BAD_REQUEST,
+                        "生成小程序码失败（" + errcode + "）：" + errmsg);
+            }
+            return raw;
+        } catch (ServiceException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            log.warn("getwxacodeunlimit 调用异常", ex);
+            throw new ServiceException(ErrorCode.INTERNAL_ERROR, "生成小程序码服务暂不可用，请稍后再试");
+        }
+    }
+
     private String enc(String value) {
         return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }

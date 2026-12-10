@@ -4,7 +4,8 @@
     { "path": "pages/onboarding/index", "style": { "navigationStyle": "custom" } },
     { "path": "pages/plan/index", "style": { "navigationStyle": "custom" } },
     { "path": "pages/orders/index", "style": { "navigationStyle": "custom" } },
-    { "path": "pages/me/index", "style": { "navigationStyle": "custom" } }
+    { "path": "pages/me/index", "style": { "navigationStyle": "custom" } },
+    { "path": "pages/card/index", "style": { "navigationStyle": "custom" } }
   ],
   "globalStyle": {
     "navigationBarTextStyle": "black",

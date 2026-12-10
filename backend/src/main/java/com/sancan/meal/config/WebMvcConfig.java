@@ -33,6 +33,8 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         "/app/auth/login",
                         // 公共周菜单：未注册用户首页必须可浏览（手册 §3）
                         "/app/menu/**",
+                        // 公开单餐餐卡：好友免登录扫码查看与存图
+                        "/app/cards/**",
                         "/ping",
                         "/error",
                         "/actuator/**");

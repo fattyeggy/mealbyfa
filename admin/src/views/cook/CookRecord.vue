@@ -5,6 +5,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { api, PageResult } from '../../api'
 import IngredientPicker from './IngredientPicker.vue'
 import StepCard from './StepCard.vue'
+import ShareCardSheet from './ShareCardSheet.vue'
 import {
   Calculation,
   CookContent,
@@ -451,6 +452,16 @@ async function createDish() {
 }
 
 const syncing = ref(false)
+const shareCardOpen = ref(false)
+
+async function openShareCard() {
+  stepCards.value.forEach((c) => c?.stop?.())
+  if (saveState.value !== 'saved') await save()
+  if (saveState.value === 'error') {
+    ElMessage.warning('当前记录尚未保存到后台，餐卡按已保存版本读取：' + saveError.value)
+  }
+  shareCardOpen.value = true
+}
 
 async function sync() {
   stepCards.value.forEach((c) => c?.stop?.())
@@ -790,10 +801,13 @@ function setRole(p: CookPart, r: Role) {
           :title="saveError"
           @click="save()"
         >{{ saveText }}</button>
+        <button class="ck-btn ghost" @click="openShareCard">餐卡 / 贴纸</button>
         <button class="ck-btn ck-grow" :disabled="syncing" @click="sync">
           {{ syncing ? '同步中…' : info.status === 'SYNCED' ? '已同步，可再次同步' : '同步到后台' }}
         </button>
       </footer>
+
+      <ShareCardSheet :open="shareCardOpen" :record-id="id" @close="shareCardOpen = false" />
 
       <IngredientPicker
         :open="pickerOpen"

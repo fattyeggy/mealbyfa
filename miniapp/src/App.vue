@@ -2,7 +2,13 @@
 import { onLaunch } from '@dcloudio/uni-app'
 import { bootstrap, session } from '@/store/session'
 
-onLaunch(async () => {
+onLaunch(async (options: any) => {
+  const launchPath = String(options?.path || '')
+  const hash = typeof location !== 'undefined' ? String(location.hash || '') : ''
+  if (launchPath.includes('pages/card/index') || hash.includes('pages/card/index')) {
+    // 扫码进入公开单餐餐卡页时，免登录免建档直出
+    return
+  }
   await bootstrap()
   // 首次进入或未建档：直接进入 onboarding（先看菜单 slide，再建档）
   if (!session.profile?.onboardingCompleted) {
