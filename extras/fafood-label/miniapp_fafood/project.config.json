@@ -2,8 +2,14 @@
   "description": "发福营养签 · 独立极简个人版微信小程序",
   "packOptions": {
     "ignore": [
-      { "type": "file", "value": "README.md" },
-      { "type": "folder", "value": "tests" }
+      {
+        "type": "file",
+        "value": "README.md"
+      },
+      {
+        "type": "folder",
+        "value": "tests"
+      }
     ]
   },
   "setting": {
@@ -34,7 +40,7 @@
   },
   "compileType": "miniprogram",
   "libVersion": "3.3.5",
-  "appid": "touristappid",
-  "projectname": "fafood-label-miniapp",
+  "appid": "wx4643cebc1711b844",
+  "projectname": "fafood-label",
   "condition": {}
 }
