@@ -14,7 +14,7 @@
 
 ## 首次使用
 
-1. 把 `miniapp_fafood/project.config.json` 的 `"appid": "touristappid"` 改成个人主体正式 AppID；
+1. AppID 已填 `wx4643cebc1711b844`（发福营养签个人版），不要再改成 mealbyfa 的其他 AppID；
 2. 微信开发者工具导入 `extras/fafood-label/miniapp_fafood`；
 3. 不要打开/上传仓库根目录的 `miniapp/` 到这个 AppID；
 4. 上传版本、提交审核、发布。
