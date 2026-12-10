@@ -1,0 +1,145 @@
+<view class="page-wrap">
+  <view class="between top-row">
+    <view>
+      <view class="page-title">今日营养账本</view>
+      <view class="muted num">{{todayKey}} · 仅本机保存</view>
+    </view>
+    <view class="top-actions" wx:if="{{hasProfile}}">
+      <text class="mini-pill" bindtap="goProfile">修改档案</text>
+    </view>
+  </view>
+
+  <!-- 未建档引导 -->
+  <view class="card empty-profile" wx:if="{{!hasProfile}}">
+    <view class="empty-title">还没有个人营养目标</view>
+    <view class="empty-desc">建档只需 30 秒，即可实时计算今天还差多少蛋白 / 碳水 / 脂肪，以及喝完可乐、吃完主餐还剩多少额度。</view>
+    <view class="btn-lime" bindtap="goProfile">立即建立个人营养档案</view>
+  </view>
+
+  <!-- 已建档：热量与三大营养素总览 -->
+  <block wx:else>
+    <view class="card-dark summary-card">
+      <view class="between">
+        <text class="sum-label">今日热量进度</text>
+        <text class="sum-status {{summary.kcalLine.status === 'OVER' ? 'status-over' : 'status-ok'}}">
+          {{summary.kcalLine.statusText}}
+        </text>
+      </view>
+      <view class="sum-kcal-row">
+        <text class="sum-actual num">{{summary.totals.kcal}}</text>
+        <text class="sum-target num">/ {{plan.kcal}} kcal</text>
+      </view>
+      <view class="sum-track">
+        <view
+          class="sum-fill {{summary.kcalLine.status === 'OVER' ? 'over' : ''}}"
+          style="width: {{summary.kcalLine.pct}}%;"
+        />
+      </view>
+      <view class="sum-sub num">TDEE 约 {{plan.tdee}} kcal · {{plan.bmrMethod}}</view>
+    </view>
+
+    <view class="card macro-card">
+      <view class="section-title">蛋白 / 碳水 / 脂肪 双向进度</view>
+      <view class="macro-line" wx:for="{{summary.lines}}" wx:key="key">
+        <view class="between line-head">
+          <text class="line-name">{{item.label}}</text>
+          <text class="line-num num">
+            {{item.actual}} / {{item.target}}{{item.unit}} ·
+            <text class="{{item.status === 'OVER' ? 'txt-over' : 'txt-ok'}}">{{item.statusText}}</text>
+          </text>
+        </view>
+        <view class="bar-track">
+          <view
+            class="bar-fill {{item.status === 'OVER' ? 'over' : item.status === 'OK' ? 'ok' : ''}}"
+            style="width: {{item.pct}}%;"
+          />
+        </view>
+      </view>
+    </view>
+  </block>
+
+  <!-- 今日饮食记录 -->
+  <view class="card logs-card">
+    <view class="between logs-head">
+      <text class="section-title">今日记录（{{logs.length}}）</text>
+      <text class="add-btn" bindtap="openManual">+ 手动补记一餐</text>
+    </view>
+
+    <view class="empty-logs" wx:if="{{!logs.length}}">
+      今天还没有记入任何餐食；扫餐盒贴纸可一键计入，也可以右上角手动补记加餐或饮品。
+    </view>
+
+    <view class="log-list" wx:else>
+      <view class="log-item between" wx:for="{{logs}}" wx:key="logId">
+        <view class="log-main">
+          <view class="log-title-row">
+            <text class="log-name">{{item.name}}</text>
+            <text class="log-time num">{{item.loggedAt}}</text>
+          </view>
+          <view class="log-meta num">
+            {{item.kcal}} kcal · P {{item.proteinG}}g · C {{item.carbG}}g · F {{item.fatG}}g
+          </view>
+        </view>
+        <view class="log-del" data-id="{{item.logId}}" bindtap="onDeleteLog">×</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 本地备份入口 -->
+  <view class="backup-row">
+    <text class="backup-link" bindtap="onCopyBackup">复制档案与今日记录 JSON 备份</text>
+  </view>
+
+  <!-- 手动补记弹窗 -->
+  <view class="modal-mask" wx:if="{{showManual}}" bindtap="closeManual">
+    <view class="modal-panel" catchtap="noop">
+      <view class="between modal-head">
+        <text class="modal-title">手动补记一餐 / 饮品</text>
+        <text class="muted" bindtap="closeManual">取消</text>
+      </view>
+
+      <view class="quick-row">
+        <view
+          class="quick-chip"
+          wx:for="{{quickExtras}}"
+          wx:key="name"
+          data-idx="{{index}}"
+          bindtap="pickQuickExtra"
+        >
+          {{item.name}}
+        </view>
+      </view>
+
+      <view class="input-list">
+        <view class="input-row">
+          <text class="in-label">名称</text>
+          <input class="in-val" placeholder="如：冰可乐 / 鸡胸沙拉" value="{{manual.name}}" data-field="name" bindinput="onManualInput" />
+        </view>
+        <view class="input-row">
+          <text class="in-label">热量 (kcal)</text>
+          <input class="in-val num" type="number" placeholder="必填，如 140" value="{{manual.kcal}}" data-field="kcal" bindinput="onManualInput" />
+        </view>
+        <view class="input-row">
+          <text class="in-label">蛋白 P (g)</text>
+          <input class="in-val num" type="digit" placeholder="选填，默认 0" value="{{manual.proteinG}}" data-field="proteinG" bindinput="onManualInput" />
+        </view>
+        <view class="input-row">
+          <text class="in-label">碳水 C (g)</text>
+          <input class="in-val num" type="digit" placeholder="选填，默认 0" value="{{manual.carbG}}" data-field="carbG" bindinput="onManualInput" />
+        </view>
+        <view class="input-row">
+          <text class="in-label">脂肪 F (g)</text>
+          <input class="in-val num" type="digit" placeholder="选填，默认 0" value="{{manual.fatG}}" data-field="fatG" bindinput="onManualInput" />
+        </view>
+      </view>
+
+      <view class="btn-primary modal-submit" bindtap="submitManual">计入今日账本</view>
+    </view>
+  </view>
+
+  <!-- 底部悬浮切换栏 -->
+  <view class="bottom-dock">
+    <view class="dock-item" bindtap="goMeal">单餐签</view>
+    <view class="dock-item active">今日账本</view>
+  </view>
+</view>

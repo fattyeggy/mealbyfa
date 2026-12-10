@@ -1,0 +1,187 @@
+<view class="profile-page">
+  <!-- 建档表单 3 步 -->
+  <block wx:if="{{phase === 'form'}}">
+    <view class="nav between">
+      <text class="back-btn" bindtap="prevStep">‹ 返回</text>
+      <text class="step-label num">第 {{step}} / 3 步</text>
+      <view class="nav-hold" />
+    </view>
+
+    <view class="progress-track">
+      <view class="progress-bar" style="width: {{step * 33.33}}%;" />
+    </view>
+
+    <!-- Step 1: 目标 -->
+    <view wx:if="{{step === 1}}">
+      <view class="h1">你的当前目标是？</view>
+      <view class="h2">用来算每日目标热量和三大营养素，随时可修改</view>
+      <view class="goal-list">
+        <view
+          class="card goal-card {{form.goal === item.value ? 'selected' : ''}}"
+          wx:for="{{goals}}"
+          wx:key="value"
+          data-val="{{item.value}}"
+          bindtap="selectGoal"
+        >
+          <view class="goal-name">{{item.label}}</view>
+          <view class="goal-desc">{{item.desc}}</view>
+        </view>
+      </view>
+    </view>
+
+    <!-- Step 2: 身体数据与活动 -->
+    <view wx:if="{{step === 2}}">
+      <view class="h1">身体数据与活动量</view>
+      <view class="h2">填体脂率时将自动切换更准的 Katch-McArdle 公式</view>
+
+      <view class="card form-card">
+        <view class="field-row">
+          <text class="f-label">性别</text>
+          <view class="seg-group">
+            <view class="seg {{form.sex === 'male' ? 'on' : ''}}" data-val="male" bindtap="selectSex">男</view>
+            <view class="seg {{form.sex === 'female' ? 'on' : ''}}" data-val="female" bindtap="selectSex">女</view>
+          </view>
+        </view>
+        <view class="field-row">
+          <text class="f-label">年龄</text>
+          <input class="f-input num" type="number" value="{{form.age}}" data-field="age" bindinput="onFieldInput" />
+        </view>
+        <view class="field-row">
+          <text class="f-label">身高（cm）</text>
+          <input class="f-input num" type="digit" value="{{form.heightCm}}" data-field="heightCm" bindinput="onFieldInput" />
+        </view>
+        <view class="field-row">
+          <text class="f-label">体重（kg）</text>
+          <input class="f-input num" type="digit" value="{{form.weightKg}}" data-field="weightKg" bindinput="onFieldInput" />
+        </view>
+        <view class="field-row">
+          <text class="f-label">体脂率（%，选填）</text>
+          <input class="f-input num" type="digit" placeholder="如 25" value="{{form.bodyFatPct}}" data-field="bodyFatPct" bindinput="onFieldInput" />
+        </view>
+      </view>
+
+      <view class="card form-card" style="margin-top: 20rpx;">
+        <view
+          class="act-row {{form.dailyActivity === item.value ? 'on' : ''}}"
+          wx:for="{{activities}}"
+          wx:key="value"
+          data-val="{{item.value}}"
+          bindtap="selectActivity"
+        >
+          <view class="act-title">{{item.label}}</view>
+          <view class="act-desc">{{item.desc}}</view>
+        </view>
+
+        <view class="field-row">
+          <text class="f-label">每周运动次数</text>
+          <input class="f-input num" type="number" value="{{form.workoutsPerWeek}}" data-field="workoutsPerWeek" bindinput="onFieldInput" />
+        </view>
+
+        <block wx:if="{{form.workoutsPerWeek > 0}}">
+          <view class="field-row">
+            <text class="f-label">单次时长（分钟）</text>
+            <input class="f-input num" type="number" value="{{form.workoutMinutes}}" data-field="workoutMinutes" bindinput="onFieldInput" />
+          </view>
+          <view class="field-row">
+            <text class="f-label">运动类型</text>
+            <view class="seg-group">
+              <view
+                class="seg {{form.workoutType === item.value ? 'on' : ''}}"
+                wx:for="{{workoutTypes}}"
+                wx:key="value"
+                data-val="{{item.value}}"
+                bindtap="selectWorkoutType"
+              >{{item.label}}</view>
+            </view>
+          </view>
+          <view class="field-row">
+            <text class="f-label">强度</text>
+            <view class="seg-group">
+              <view
+                class="seg {{form.workoutIntensity === item.value ? 'on' : ''}}"
+                wx:for="{{intensities}}"
+                wx:key="value"
+                data-val="{{item.value}}"
+                bindtap="selectIntensity"
+              >{{item.label}}</view>
+            </view>
+          </view>
+        </block>
+      </view>
+    </view>
+
+    <!-- Step 3: 健康筛查与本机存储说明 -->
+    <view wx:if="{{step === 3}}">
+      <view class="h1">健康筛查</view>
+      <view class="h2">为安全起见，特殊情况不建议直接套用通用公式</view>
+
+      <view class="card form-card">
+        <view
+          class="health-row {{healthSelectedMap[item.value] ? 'on' : ''}}"
+          wx:for="{{healthOptions}}"
+          wx:key="value"
+          data-val="{{item.value}}"
+          bindtap="toggleHealth"
+        >
+          <text>{{item.label}}</text>
+          <text class="check-mark">{{healthSelectedMap[item.value] ? '✓' : ''}}</text>
+        </view>
+      </view>
+
+      <view class="privacy-box" bindtap="togglePrivacy">
+        <view class="check-box {{form.privacyAccepted ? 'on' : ''}}">{{form.privacyAccepted ? '✓' : ''}}</view>
+        <text class="privacy-text">我已了解：所有身体与饮食数据仅保存在我的微信本机缓存中，不上传任何服务器，清除缓存或卸载后将清空。</text>
+      </view>
+    </view>
+
+    <view class="foot-bar">
+      <view class="btn-primary" bindtap="nextStep">{{step < 3 ? '下一步' : '生成我的每日营养目标'}}</view>
+    </view>
+  </block>
+
+  <!-- 安全拦截页面 -->
+  <view class="blocked-wrap" wx:elif="{{phase === 'blocked'}}">
+    <view class="blocked-icon">!</view>
+    <view class="h1">需要专业人员评估</view>
+    <view class="h2">{{blocked.reasonText}}</view>
+    <view class="card blocked-card">
+      <view>为了安全，当前条件不会自动生成热量与宏量目标。</view>
+      <view>建议先咨询临床医生或注册营养师后再规划饮食。</view>
+    </view>
+    <view class="btn-primary" bindtap="backToFix">返回修改数据</view>
+  </view>
+
+  <!-- 计算结果页面 -->
+  <view class="result-wrap" wx:else>
+    <view class="h1">你的每日营养目标</view>
+    <view class="card-dark res-hero">
+      <view class="res-label">每日建议总热量（{{result.bmrMethod}}）</view>
+      <view class="res-kcal-row">
+        <text class="res-kcal num">{{result.kcal}}</text>
+        <text class="res-unit">kcal / 天</text>
+      </view>
+      <view class="res-sub num">基础代谢 BMR {{result.bmr}} kcal · 预估日消耗 TDEE {{result.tdee}} kcal · BMI {{result.bmi}}</view>
+    </view>
+
+    <view class="res-macros">
+      <view class="card res-macro">
+        <text class="rm-label">蛋白 P</text>
+        <text class="rm-val num">{{result.proteinG}}g</text>
+      </view>
+      <view class="card res-macro">
+        <text class="rm-label">碳水 C</text>
+        <text class="rm-val num">{{result.carbG}}g</text>
+      </view>
+      <view class="card res-macro">
+        <text class="rm-label">脂肪 F</text>
+        <text class="rm-val num">{{result.fatG}}g</text>
+      </view>
+    </view>
+
+    <view class="expect-box">{{result.expectedWeeklyChange}}</view>
+    <view class="disclaimer">本结果仅作日常饮食营养参考，不构成医疗诊断或治疗方案；如身体不适请及时就医。</view>
+
+    <view class="btn-lime" bindtap="finish">保存并对照餐签查看</view>
+    <view class="re-edit" bindtap="editAgain">重新填写</view>
+  </view>
+</view>

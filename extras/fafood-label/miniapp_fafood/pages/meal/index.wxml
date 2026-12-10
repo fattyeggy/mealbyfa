@@ -1,0 +1,141 @@
+<view class="page-wrap">
+  <!-- 顶部品牌与批次标识 -->
+  <view class="header-row">
+    <view class="brand-badge">fafood · 营养签</view>
+    <text class="episode-tag" wx:if="{{meal.episode}}">{{meal.episode}}</text>
+    <text class="batch-switch" bindtap="openSwitcher">切换餐签 ▾</text>
+  </view>
+
+  <view class="warn-banner" wx:if="{{warning}}">
+    <text>{{warning}}</text>
+  </view>
+
+  <!-- 菜品标题与骨架 -->
+  <view class="meal-head">
+    <view class="meal-title">{{meal.name}}</view>
+    <view class="meal-skeleton" wx:if="{{meal.skeleton}}">{{meal.skeleton}}</view>
+    <view class="meal-meta-row" wx:if="{{meal.weightG}}">
+      <text class="meta-chip num">参考净重 {{meal.weightG}}g</text>
+      <text class="meta-chip" wx:if="{{source === 'preset_override' || source === 'custom_scene'}}">本批贴纸实测值</text>
+    </view>
+  </view>
+
+  <!-- 核心营养卡片 -->
+  <view class="card-dark hero-card">
+    <view class="between">
+      <text class="hero-label">本餐实测总热量</text>
+      <text class="hero-source" wx:if="{{meal.id && meal.id !== 'custom'}}">#{{meal.id}}</text>
+    </view>
+    <view class="hero-kcal-row">
+      <text class="hero-kcal num">{{meal.kcal}}</text>
+      <text class="hero-unit">kcal</text>
+    </view>
+
+    <view class="macro-grid">
+      <view class="macro-cell">
+        <text class="macro-name">蛋白 P</text>
+        <text class="macro-val num">{{meal.proteinG}}<text class="macro-g">g</text></text>
+        <text class="macro-pct num">供能 {{macroShare.pPct}}%</text>
+      </view>
+      <view class="macro-cell">
+        <text class="macro-name">碳水 C</text>
+        <text class="macro-val num">{{meal.carbG}}<text class="macro-g">g</text></text>
+        <text class="macro-pct num">供能 {{macroShare.cPct}}%</text>
+      </view>
+      <view class="macro-cell">
+        <text class="macro-name">脂肪 F</text>
+        <text class="macro-val num">{{meal.fatG}}<text class="macro-g">g</text></text>
+        <text class="macro-pct num">供能 {{macroShare.fPct}}%</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 复热建议 -->
+  <view class="card reheat-card" wx:if="{{meal.reheatText}}">
+    <view class="reheat-title">建议复热</view>
+    <view class="reheat-text">{{meal.reheatText}}</view>
+  </view>
+
+  <!-- 个人建档联动区：未建档 -->
+  <view class="card quota-card" wx:if="{{!hasProfile}}">
+    <view class="quota-head">想知道这一盒占你今天多少额度？</view>
+    <view class="quota-desc">30 秒建立个人营养档案（数据仅保存在你的本机微信，不上传服务器），即可查看本餐占比与每日剩余蛋白 / 碳水 / 脂肪缺口。</view>
+    <view class="btn-lime quota-cta" bindtap="goProfile">30 秒建立个人营养档案</view>
+    <view class="quota-sub-btn" bindtap="onLogMeal">先不建档，直接记入今日吃过的餐</view>
+  </view>
+
+  <!-- 个人建档联动区：已建档 -->
+  <view class="card quota-card" wx:else>
+    <view class="between">
+      <text class="quota-head">对照你的今日目标</text>
+      <text class="link-edit" bindtap="goProfile">修改档案 ›</text>
+    </view>
+
+    <view class="share-pills">
+      <view class="share-pill">
+        <text class="share-label">占今日热量</text>
+        <text class="share-val num">{{mealShare.kcalPct}}%</text>
+      </view>
+      <view class="share-pill">
+        <text class="share-label">占今日蛋白</text>
+        <text class="share-val num">{{mealShare.proteinPct}}%</text>
+      </view>
+      <view class="share-pill">
+        <text class="share-label">占今日碳水</text>
+        <text class="share-val num">{{mealShare.carbPct}}%</text>
+      </view>
+    </view>
+
+    <view class="btn-primary log-btn" bindtap="onLogMeal">
+      {{loggedCountToday > 0 ? '今日已记 ' + loggedCountToday + ' 份 · 点此再记一餐' : '计入今日已吃'}}
+    </view>
+
+    <!-- 计入前后对比提示 -->
+    <view class="preview-box" wx:if="{{dailySummary && previewSummary}}">
+      <view class="preview-title">
+        {{loggedCountToday > 0 ? '当前今日进度（如果再吃这一份）：' : '如果把这一餐计入今天：'}}
+      </view>
+      <view class="preview-line between">
+        <text>当前已吃 {{dailySummary.totals.kcal}} / {{plan.kcal}} kcal</text>
+        <text class="num {{dailySummary.kcalLine.status === 'OVER' ? 'txt-over' : 'txt-ok'}}">{{dailySummary.kcalLine.statusText}}</text>
+      </view>
+      <view class="preview-macros">
+        <view class="pm-item" wx:for="{{previewSummary.lines}}" wx:key="key">
+          <text class="pm-name">{{item.label}}</text>
+          <text class="pm-status num {{item.status === 'OVER' ? 'txt-over' : ''}}">{{item.statusText}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 切换餐签弹窗 -->
+  <view class="sheet-mask" wx:if="{{showSwitcher}}" bindtap="closeSwitcher">
+    <view class="sheet-panel" catchtap="noop">
+      <view class="between sheet-head">
+        <text class="sheet-title">选择预置餐签</text>
+        <text class="muted" bindtap="closeSwitcher">关闭</text>
+      </view>
+      <view class="preset-list">
+        <view
+          class="preset-item {{item.id === meal.id ? 'active' : ''}}"
+          wx:for="{{presetMeals}}"
+          wx:key="id"
+          data-id="{{item.id}}"
+          bindtap="pickPreset"
+        >
+          <view class="between">
+            <text class="preset-name">#{{item.id}} · {{item.name}}</text>
+            <text class="preset-kcal num">{{item.kcal}} kcal</text>
+          </view>
+          <view class="preset-sub num">P {{item.proteinG}}g · C {{item.carbG}}g · F {{item.fatG}}g · {{item.skeleton}}</view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 底部悬浮切换栏 -->
+  <view class="bottom-dock">
+    <view class="dock-item active">单餐签</view>
+    <view class="dock-item" bindtap="goToday">今日账本</view>
+  </view>
+</view>

@@ -1,0 +1,17 @@
+{
+  "pages": [
+    "pages/meal/index",
+    "pages/today/index",
+    "pages/profile/index"
+  ],
+  "window": {
+    "navigationBarBackgroundColor": "#F7F5EF",
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "发福营养签",
+    "backgroundColor": "#F7F5EF",
+    "backgroundTextStyle": "dark"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}
