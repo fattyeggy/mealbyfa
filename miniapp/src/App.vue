@@ -1,8 +1,16 @@
 <script setup lang="ts">
 import { onLaunch } from '@dcloudio/uni-app'
+// #ifndef CARD_ONLY
 import { bootstrap, session } from '@/store/session'
+// #endif
+
+const IS_CARD_ONLY = (import.meta as any).env?.VITE_APP_EDITION === 'card'
 
 onLaunch(async (options: any) => {
+  // #ifndef CARD_ONLY
+  if (IS_CARD_ONLY) {
+    return
+  }
   const launchPath = String(options?.path || '')
   const hash = typeof location !== 'undefined' ? String(location.hash || '') : ''
   if (launchPath.includes('pages/card/index') || hash.includes('pages/card/index')) {
@@ -14,6 +22,7 @@ onLaunch(async (options: any) => {
   if (!session.profile?.onboardingCompleted) {
     setTimeout(() => uni.reLaunch({ url: '/pages/onboarding/index' }), 0)
   }
+  // #endif
 })
 </script>
 

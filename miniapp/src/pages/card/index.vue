@@ -8,6 +8,7 @@ import { safeTop } from '@/utils/safe-area'
 
 const topInset = safeTop(12, true)
 const loading = ref(true)
+const emptyScene = ref(false)
 const errorText = ref('')
 const cardCode = ref('')
 const card = ref<ShareCardData | null>(null)
@@ -16,8 +17,27 @@ const posterRef = ref<any>(null)
 const factsRef = ref<any>(null)
 const exporting = ref(false)
 
+function parseCardCode(options: any): string {
+  let raw = ''
+  if (options?.scene !== undefined && options?.scene !== null && String(options.scene).trim() !== '') {
+    const sceneStr = String(options.scene).trim()
+    try {
+      raw = decodeURIComponent(sceneStr).trim()
+    } catch {
+      raw = sceneStr
+    }
+    if (/^code=/i.test(raw)) {
+      raw = raw.slice(5).trim()
+    }
+  } else if (options?.code !== undefined && options?.code !== null) {
+    raw = String(options.code).trim()
+  }
+  return raw
+}
+
 async function fetchCard(code: string) {
   loading.value = true
+  emptyScene.value = false
   errorText.value = ''
   try {
     card.value = await api.get<ShareCardData>(`/app/cards/${encodeURIComponent(code)}`)
@@ -30,11 +50,11 @@ async function fetchCard(code: string) {
 }
 
 onLoad((options: any) => {
-  const raw = options?.scene ? decodeURIComponent(String(options.scene)) : (options?.code || '')
-  const code = String(raw).trim()
+  const code = parseCardCode(options)
   if (!code) {
     loading.value = false
-    errorText.value = '缺少餐卡编号，请扫餐盒上的小程序码打开'
+    emptyScene.value = true
+    errorText.value = '未检测到餐卡编号，请使用微信扫描餐盒上的小程序码打开。'
     return
   }
   cardCode.value = code
@@ -65,10 +85,11 @@ async function onSavePoster() {
       <text class="state-text">正在打开餐卡…</text>
     </view>
 
-    <view v-else-if="errorText" class="state-box">
+    <view v-else-if="emptyScene || errorText" class="state-box">
       <view class="err-card">
-        <text class="err-title">找不到这张餐卡</text>
+        <text class="err-title">{{ emptyScene ? '请扫码查看餐卡' : '找不到这张餐卡' }}</text>
         <text class="err-desc">{{ errorText }}</text>
+        <text v-if="cardCode" class="err-code">编号：{{ cardCode }}</text>
       </view>
     </view>
 
@@ -100,6 +121,10 @@ async function onSavePoster() {
 
 <style scoped>
 .card-page {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: hidden;
   min-height: 100vh;
   background: #032C0A;
   padding: 0 18px calc(32px + env(safe-area-inset-bottom));
@@ -111,6 +136,7 @@ async function onSavePoster() {
 .stage {
   width: 100%;
   max-width: 460px;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -145,6 +171,7 @@ async function onSavePoster() {
 .state-box {
   width: 100%;
   max-width: 460px;
+  box-sizing: border-box;
   padding-top: 80px;
   display: flex;
   justify-content: center;
@@ -157,6 +184,7 @@ async function onSavePoster() {
 
 .err-card {
   width: 100%;
+  box-sizing: border-box;
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(244, 241, 233, 0.16);
   border-radius: 20px;
@@ -176,6 +204,13 @@ async function onSavePoster() {
   font-size: 13px;
   color: rgba(244, 241, 233, 0.72);
   line-height: 1.6;
+}
+
+.err-code {
+  font-size: 12px;
+  font-family: ui-monospace, Menlo, monospace;
+  color: rgba(244, 241, 233, 0.56);
+  margin-top: 4px;
 }
 
 .actions {

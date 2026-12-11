@@ -1,16 +1,26 @@
 {
   "pages": [
+    // #ifndef CARD_ONLY
     { "path": "pages/index/index", "style": { "navigationStyle": "custom" } },
     { "path": "pages/onboarding/index", "style": { "navigationStyle": "custom" } },
     { "path": "pages/plan/index", "style": { "navigationStyle": "custom" } },
     { "path": "pages/orders/index", "style": { "navigationStyle": "custom" } },
     { "path": "pages/me/index", "style": { "navigationStyle": "custom" } },
+    // #endif
     { "path": "pages/card/index", "style": { "navigationStyle": "custom" } }
   ],
   "globalStyle": {
+    // #ifdef CARD_ONLY
+    "navigationBarTextStyle": "white",
+    "navigationBarTitleText": "发福餐卡",
+    "navigationBarBackgroundColor": "#032C0A",
+    "backgroundColor": "#032C0A"
+    // #endif
+    // #ifndef CARD_ONLY
     "navigationBarTextStyle": "black",
     "navigationBarTitleText": "发发的餐",
     "navigationBarBackgroundColor": "#F7F5EF",
     "backgroundColor": "#F7F5EF"
+    // #endif
   }
 }

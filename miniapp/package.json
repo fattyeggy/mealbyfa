@@ -6,9 +6,35 @@
   "scripts": {
     "dev:h5": "uni",
     "build:h5": "uni build",
+    "dev:h5:card": "uni -p h5-card -m card",
+    "build:h5:card": "uni build -p h5-card -m card --outDir dist/build/h5-card",
     "dev:mp-weixin": "uni -p mp-weixin",
     "build:mp-weixin": "uni build -p mp-weixin",
+    "dev:mp-weixin:card": "uni -p mp-weixin-card -m card",
+    "build:mp-weixin:card": "uni build -p mp-weixin-card -m card --outDir dist/build/mp-weixin-card",
     "type-check": "vue-tsc --noEmit"
+  },
+  "uni-app": {
+    "scripts": {
+      "mp-weixin-card": {
+        "title": "发福餐卡个人版（微信小程序）",
+        "env": {
+          "UNI_PLATFORM": "mp-weixin"
+        },
+        "define": {
+          "CARD_ONLY": true
+        }
+      },
+      "h5-card": {
+        "title": "发福餐卡个人版（H5）",
+        "env": {
+          "UNI_PLATFORM": "h5"
+        },
+        "define": {
+          "CARD_ONLY": true
+        }
+      }
+    }
   },
   "dependencies": {
     "@dcloudio/uni-app": "^3.0.0-4080720251210001",

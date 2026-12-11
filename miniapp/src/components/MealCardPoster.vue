@@ -521,6 +521,7 @@ defineExpose({ exportPoster })
 .poster {
   position: relative;
   width: 100%;
+  box-sizing: border-box;
   aspect-ratio: 3 / 4;
   border-radius: 22px;
   overflow: hidden;

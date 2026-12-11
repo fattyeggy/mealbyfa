@@ -8,7 +8,12 @@ const BASE = ENV.VITE_API_BASE || '/api'
 const CLOUD_ENV = ENV.VITE_CLOUD_ENV || ''
 const CLOUD_SERVICE = ENV.VITE_CLOUD_SERVICE || ''
 const USE_CLOUD = Boolean(CLOUD_ENV && CLOUD_SERVICE)
+const IS_CARD_ONLY = ENV.VITE_APP_EDITION === 'card'
 let cloudReady = false
+
+function isPublicRequest(path: string): boolean {
+  return IS_CARD_ONLY || path.startsWith('/app/cards')
+}
 
 function initCloud() {
   if (!USE_CLOUD || cloudReady) return
@@ -45,13 +50,17 @@ export function clearToken() {
 }
 
 function handlePayload<T>(payload: ApiResult<T>, statusCode: number, resolve: (v: T) => void,
-                          reject: (e: Error) => void, retry: () => void) {
+                          reject: (e: Error) => void, retry: () => void, allowAuthRetry: boolean) {
   if (payload && payload.code === 0) {
     resolve(payload.data)
     return
   }
-  if (payload && payload.code === 401) {
+  if (allowAuthRetry && (statusCode === 401 || payload?.code === 401)) {
     retry()
+    return
+  }
+  if (statusCode === 401 || payload?.code === 401) {
+    reject(new Error(payload?.msg || '请求未授权（401）'))
     return
   }
   reject(new Error(payload?.msg || `请求失败（${payload?.code ?? statusCode}）`))
@@ -66,6 +75,7 @@ function cloudRequest<T>(method: 'GET' | 'POST' | 'PUT', path: string, body?: an
       reject(new Error('当前环境不支持云托管调用'))
       return
     }
+    const publicReq = isPublicRequest(path)
     wx.cloud.callContainer({
       config: { env: CLOUD_ENV },
       path,
@@ -74,23 +84,27 @@ function cloudRequest<T>(method: 'GET' | 'POST' | 'PUT', path: string, body?: an
       header: {
         'Content-Type': 'application/json',
         'X-WX-SERVICE': CLOUD_SERVICE,
-        ...(token ? { Authorization: `Bearer ${token}` } : {})
+        ...(token && !publicReq ? { Authorization: `Bearer ${token}` } : {})
       },
       success: async (res: any) => {
         let payload = res.data
         if (typeof payload === 'string') {
           try { payload = JSON.parse(payload) } catch (e) { /* 保留原始内容 */ }
         }
-        if (payload && payload.code === 401 && !retried) {
+        const isUnauthorized = res.statusCode === 401 || payload?.code === 401
+        if (isUnauthorized && !publicReq && !retried) {
+          // #ifndef CARD_ONLY
           try {
             await login()
             resolve(await cloudRequest<T>(method, path, body, true))
+            return
           } catch (e) {
             reject(e)
+            return
           }
-          return
+          // #endif
         }
-        handlePayload(payload, res.statusCode, resolve, reject, () => reject(new Error('登录失效')))
+        handlePayload(payload, res.statusCode, resolve, reject, () => reject(new Error('登录失效')), false)
       },
       fail: (err: any) => reject(new Error(err?.errMsg || '云托管请求失败'))
     })
@@ -103,6 +117,7 @@ function request<T>(method: 'GET' | 'POST' | 'PUT', path: string, body?: any, re
     return cloudRequest<T>(method, path, body, retried)
   }
   // #endif
+  const publicReq = isPublicRequest(path)
   return new Promise<T>((resolve, reject) => {
     uni.request({
       url: BASE + path,
@@ -110,7 +125,7 @@ function request<T>(method: 'GET' | 'POST' | 'PUT', path: string, body?: any, re
       data: body,
       header: {
         'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {})
+        ...(token && !publicReq ? { Authorization: `Bearer ${token}` } : {})
       },
       success: async (res: any) => {
         const payload = res.data as ApiResult<T>
@@ -118,14 +133,22 @@ function request<T>(method: 'GET' | 'POST' | 'PUT', path: string, body?: any, re
           resolve(payload.data)
           return
         }
-        // 令牌过期：自动重新登录一次
-        if (payload && payload.code === 401 && !retried) {
+        const isUnauthorized = res.statusCode === 401 || payload?.code === 401
+        // 非公开接口令牌过期：自动重新登录一次（card-only 与公开餐卡接口绝不触发登录）
+        if (isUnauthorized && !publicReq && !retried) {
+          // #ifndef CARD_ONLY
           try {
             await login()
             resolve(await request<T>(method, path, body, true))
+            return
           } catch (e) {
             reject(e)
+            return
           }
+          // #endif
+        }
+        if (isUnauthorized) {
+          reject(new Error(payload?.msg || '请求未授权（401）'))
           return
         }
         reject(new Error(payload?.msg || `请求失败（${payload?.code ?? res.statusCode}）`))

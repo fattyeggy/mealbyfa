@@ -430,6 +430,8 @@ defineExpose({ exportPoster })
 }
 
 .facts-box {
+  width: 100%;
+  box-sizing: border-box;
   background: #FAF8F2;
   color: #032C0A;
   border: 3px solid #032C0A;
