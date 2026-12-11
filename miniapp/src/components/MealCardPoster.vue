@@ -64,6 +64,22 @@ function fmt(val: number | string | undefined) {
   return Number.isInteger(n) ? String(n) : n.toFixed(1)
 }
 
+function getDisplayComponents(comps: CardComponentLine[]): CardComponentLine[] {
+  if (!Array.isArray(comps) || comps.length <= 6) return comps || []
+  const head = comps.slice(0, 5)
+  const rest = comps.slice(5)
+  const restGrams = rest.reduce((s, c) => s + Number(c.grams || 0), 0)
+  const restPct = Math.max(1, rest.reduce((s, c) => s + Number(c.pct || 0), 0))
+  return [
+    ...head,
+    { role: 'OTHER', roleLabel: '配料', name: '其余配料', grams: restGrams, pct: restPct }
+  ]
+}
+
+const displayComponents = computed(() =>
+  getDisplayComponents(Array.isArray(props.card?.components) ? props.card.components : [])
+)
+
 const posY = computed(() => {
   const n = Number(props.card?.photoPosY ?? 35)
   return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 35
@@ -111,6 +127,15 @@ function wrapLines(ctx: any, text: string, maxW: number, maxLines: number): stri
   return out
 }
 
+function truncateFit(ctx: any, text: string, maxW: number): string {
+  if (!text || ctx.measureText(text).width <= maxW) return text
+  let out = text
+  while (out.length > 1 && ctx.measureText(out + '…').width > maxW) {
+    out = out.slice(0, -1)
+  }
+  return out + '…'
+}
+
 function drawPosterCanvas(ctx: any, bgImg: any, card: ShareCardData) {
   const W = 900
   const H = 1200
@@ -132,153 +157,149 @@ function drawPosterCanvas(ctx: any, bgImg: any, card: ShareCardData) {
     ctx.fillRect(0, 0, W, H)
   }
 
-  // 2. O1 墨绿暗房渐变遮罩
+  // 2. 下移型墨绿暗房渐变（上半 ~53% 纯净露出食物，不压暗餐盘核心）
   const grad = ctx.createLinearGradient(0, 0, 0, H)
-  grad.addColorStop(0, 'rgba(3, 44, 10, 0.50)')
-  grad.addColorStop(0.24, 'rgba(3, 44, 10, 0.04)')
-  grad.addColorStop(0.42, 'rgba(3, 44, 10, 0.22)')
-  grad.addColorStop(0.62, 'rgba(3, 44, 10, 0.88)')
-  grad.addColorStop(1, 'rgba(3, 44, 10, 0.97)')
+  grad.addColorStop(0, 'rgba(3, 44, 10, 0.34)')
+  grad.addColorStop(0.14, 'rgba(3, 44, 10, 0)')
+  grad.addColorStop(0.44, 'rgba(3, 44, 10, 0)')
+  grad.addColorStop(0.62, 'rgba(3, 44, 10, 0.80)')
+  grad.addColorStop(1, 'rgba(3, 44, 10, 0.96)')
   ctx.fillStyle = grad
   ctx.fillRect(0, 0, W, H)
 
-  // 3. 顶栏角标
+  // 3. 顶栏紧凑角标
   const topLabel = `FAFOOD · ${card.batchNo || card.cardCode || ''}`.trim()
-  ctx.font = 'bold 22px sans-serif'
-  const topW = Math.min(460, ctx.measureText(topLabel).width + 36)
-  ctx.fillStyle = 'rgba(3, 44, 10, 0.72)'
-  roundRectPath(ctx, 40, 40, topW, 46, 23)
+  ctx.font = 'bold 20px sans-serif'
+  const topW = Math.min(440, ctx.measureText(topLabel).width + 32)
+  ctx.fillStyle = 'rgba(3, 44, 10, 0.68)'
+  roundRectPath(ctx, 36, 36, topW, 40, 20)
   ctx.fill()
   ctx.fillStyle = '#F4F1E9'
-  ctx.fillText(topLabel, 58, 70)
+  ctx.fillText(topLabel, 52, 63)
 
   const rightTag = (card.reheatBadge || card.cookDate || '').trim()
   if (rightTag) {
-    const rw = Math.min(360, ctx.measureText(rightTag).width + 36)
-    ctx.fillStyle = 'rgba(3, 44, 10, 0.72)'
-    roundRectPath(ctx, W - 40 - rw, 40, rw, 46, 23)
+    const rw = Math.min(360, ctx.measureText(rightTag).width + 32)
+    ctx.fillStyle = 'rgba(3, 44, 10, 0.68)'
+    roundRectPath(ctx, W - 36 - rw, 36, rw, 40, 20)
     ctx.fill()
     ctx.fillStyle = '#9EE83B'
-    ctx.fillText(rightTag, W - 40 - rw + 18, 70, rw - 36)
+    ctx.fillText(rightTag, W - 36 - rw + 16, 63, rw - 32)
   }
 
-  // 4. 自底向上计算白卡位置，保证风味批注贴近菜名、反焦虑实话贴近骨架
-  const comps = Array.isArray(card.components) ? card.components : []
+  // 4. 自底向上计算 2×2 白卡位置（保留食材名+克数，腾出上半大片食物视觉区）
+  const comps = getDisplayComponents(Array.isArray(card.components) ? card.components : [])
+  const gridRows = Math.ceil(comps.length / 2)
+  const rowStep = 44
+  const gridPadTop = comps.length ? 10 : 0
+  ctx.font = '23px sans-serif'
+  const honestLines = card.honestQuote ? wrapLines(ctx, `“${card.honestQuote}”`, W - 140, 2) : []
+  const honestH = honestLines.length ? 22 + honestLines.length * 32 : 0
+  const whiteH = 92 + gridPadTop + gridRows * rowStep + honestH
+  const whiteX = 34
+  const whiteW = W - 68
+  const whiteY = H - 56 - whiteH
+
   ctx.font = '24px sans-serif'
-  const honestLines = card.honestQuote ? wrapLines(ctx, `“${card.honestQuote}”`, W - 148, 2) : []
-  const honestH = honestLines.length ? 26 + honestLines.length * 34 : 0
-  const whiteH = 122 + comps.length * 56 + honestH
-  const whiteX = 38
-  const whiteW = W - 76
-  const whiteY = H - 76 - whiteH
-
-  ctx.font = '25px sans-serif'
-  const flavorLines = card.flavorNote ? wrapLines(ctx, card.flavorNote, W - 116, 2) : []
-  const flavorBlockH = flavorLines.length ? flavorLines.length * 34 + 14 : 0
-
-  const macroY = whiteY - 22
-  const flavorStartY = macroY - 34 - (flavorLines.length > 1 ? 34 : 0)
-  const titleY = macroY - 40 - flavorBlockH
+  const flavorLines = card.flavorNote ? wrapLines(ctx, card.flavorNote, W - 108, 2) : []
+  const flavorGap = flavorLines.length ? 16 : 0
+  const flavorTotalH = flavorLines.length * 32
+  const flavorFirstBaselineY = whiteY - flavorGap - Math.max(0, flavorLines.length - 1) * 32
+  const titleY = flavorLines.length ? flavorFirstBaselineY - 40 : whiteY - 22
 
   // 菜名 + 热量 kcal
+  ctx.save()
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.32)'
+  ctx.shadowBlur = 14
   ctx.fillStyle = '#FFFFFF'
   ctx.font = 'bold 48px sans-serif'
-  ctx.fillText(card.title || '今日出品', 42, titleY, W - 280)
+  ctx.fillText(card.title || '今日出品', 36, titleY, W - 270)
 
-  ctx.font = 'bold 72px sans-serif'
+  ctx.font = 'bold 70px sans-serif'
   const kcalStr = String(card.kcal || 0)
   const kcalW = ctx.measureText(kcalStr).width
   ctx.fillStyle = '#73C308'
-  ctx.fillText(kcalStr, W - 108 - kcalW, titleY + 4)
-  ctx.fillStyle = 'rgba(244, 241, 233, 0.85)'
-  ctx.font = 'bold 26px sans-serif'
-  ctx.fillText('kcal', W - 98, titleY + 4)
+  ctx.fillText(kcalStr, W - 100 - kcalW, titleY + 3)
+  ctx.restore()
+  ctx.fillStyle = 'rgba(244, 241, 233, 0.88)'
+  ctx.font = 'bold 24px sans-serif'
+  ctx.fillText('kcal', W - 92, titleY + 3)
 
-  // 主厨风味批注（紧邻菜名正下方）
+  // 主厨风味批注（紧贴菜名正下方）
   if (flavorLines.length) {
     ctx.fillStyle = '#73C308'
-    ctx.fillRect(42, flavorStartY - 22, 6, flavorLines.length * 34 - 4)
-    ctx.fillStyle = 'rgba(244, 241, 233, 0.94)'
-    ctx.font = '25px sans-serif'
+    ctx.fillRect(36, flavorFirstBaselineY - 22, 6, flavorTotalH - 4)
+    ctx.fillStyle = 'rgba(244, 241, 233, 0.95)'
+    ctx.font = '24px sans-serif'
     flavorLines.forEach((ln, idx) => {
-      ctx.fillText(ln, 62, flavorStartY + idx * 34)
+      ctx.fillText(ln, 54, flavorFirstBaselineY + idx * 32)
     })
   }
 
-  // Macro 行
-  ctx.fillStyle = 'rgba(244, 241, 233, 0.90)'
-  ctx.font = 'bold 26px sans-serif'
-  ctx.fillText(
-    `蛋白 ${fmt(card.proteinG)}g · 碳水 ${fmt(card.carbG)}g · 脂肪 ${fmt(card.fatG)}g`,
-    42,
-    macroY
-  )
-
-  // 5. 94% 磨砂白底「这一盒的骨架比例」卡
+  // 5. 94% 磨砂白底骨架卡（P/C/F 并入顶行 + 四色比例条 + 2×2 双列食材克数 + 反焦虑实话）
   ctx.fillStyle = 'rgba(255, 255, 255, 0.94)'
   roundRectPath(ctx, whiteX, whiteY, whiteW, whiteH, 28)
   ctx.fill()
 
-  const padX = 34
+  const padX = 30
   ctx.fillStyle = '#032C0A'
-  ctx.font = 'bold 26px sans-serif'
-  ctx.fillText('这一盒的骨架比例', whiteX + padX, whiteY + 46)
+  ctx.font = 'bold 24px sans-serif'
+  ctx.fillText(
+    `蛋白 ${fmt(card.proteinG)}g · 碳水 ${fmt(card.carbG)}g · 脂肪 ${fmt(card.fatG)}g`,
+    whiteX + padX,
+    whiteY + 42
+  )
 
   ctx.fillStyle = '#556A5E'
-  ctx.font = '24px sans-serif'
+  ctx.font = '22px sans-serif'
   const wtStr = `熟重 ${card.weightG || 0}g`
-  ctx.fillText(wtStr, whiteX + whiteW - padX - ctx.measureText(wtStr).width, whiteY + 46)
+  ctx.fillText(wtStr, whiteX + whiteW - padX - ctx.measureText(wtStr).width, whiteY + 42)
 
   // 四色分段比例条
   const barX = whiteX + padX
-  const barY = whiteY + 68
+  const barY = whiteY + 62
   const barW = whiteW - padX * 2
   const totalG = Math.max(1, card.weightG || comps.reduce((s, c) => s + c.grams, 0))
   let curX = barX
   comps.forEach((comp, idx) => {
     const gap = idx < comps.length - 1 ? 4 : 0
-    const segW = Math.max(18, (comp.grams / totalG) * barW - gap)
+    const segW = Math.max(14, (comp.grams / totalG) * barW - gap)
     ctx.fillStyle = roleColor(comp.role)
-    roundRectPath(ctx, curX, barY, segW, 18, 9)
+    roundRectPath(ctx, curX, barY, segW, 14, 7)
     ctx.fill()
     curX += segW + gap
   })
 
-  // 组件行
+  // 2×2 双列食材与克数
+  const colGap = 28
+  const colW = (whiteW - padX * 2 - colGap) / 2
   comps.forEach((comp, idx) => {
-    const ry = whiteY + 128 + idx * 56
+    const col = idx % 2
+    const row = Math.floor(idx / 2)
+    const cx = whiteX + padX + col * (colW + colGap)
+    const cy = whiteY + 114 + row * rowStep
+
     ctx.fillStyle = roleColor(comp.role)
     ctx.beginPath()
-    ctx.arc(whiteX + padX + 9, ry - 8, 8, 0, Math.PI * 2)
+    ctx.arc(cx + 7, cy - 8, 7, 0, Math.PI * 2)
     ctx.fill()
 
-    ctx.fillStyle = '#032C0A'
-    ctx.font = 'bold 24px sans-serif'
-    ctx.fillText(comp.name, whiteX + padX + 30, ry, 340)
-    const nw = Math.min(340, ctx.measureText(comp.name).width)
-
-    ctx.font = '20px sans-serif'
-    const roleW = ctx.measureText(comp.roleLabel).width + 24
-    ctx.fillStyle = '#EEF3EE'
-    roundRectPath(ctx, whiteX + padX + 44 + nw, ry - 25, roleW, 32, 8)
-    ctx.fill()
-    ctx.fillStyle = '#556A5E'
-    ctx.fillText(comp.roleLabel, whiteX + padX + 56 + nw, ry - 2)
-
-    const pctStr = ` ${comp.pct}%`
     const gStr = `${comp.grams}g`
-    ctx.font = '23px sans-serif'
-    const pw = ctx.measureText(pctStr).width
-    ctx.fillStyle = '#556A5E'
-    ctx.fillText(pctStr, whiteX + whiteW - padX - pw, ry)
+    ctx.font = 'bold 23px sans-serif'
+    const gw = ctx.measureText(gStr).width
     ctx.fillStyle = '#032C0A'
-    ctx.font = 'bold 25px sans-serif'
-    ctx.fillText(gStr, whiteX + whiteW - padX - 4 - pw - ctx.measureText(gStr).width, ry)
+    ctx.fillText(gStr, cx + colW - gw, cy)
+
+    ctx.font = '600 22px sans-serif'
+    const maxNameW = Math.max(60, colW - 24 - gw - 10)
+    const nameStr = truncateFit(ctx, comp.name, maxNameW)
+    ctx.fillStyle = '#032C0A'
+    ctx.fillText(nameStr, cx + 22, cy)
   })
 
-  // 反焦虑实话（同一白卡内虚线下方，紧邻骨架）
+  // 反焦虑实话（虚线下方，紧邻骨架）
   if (honestLines.length) {
-    const dashY = whiteY + 122 + comps.length * 56 - 10
+    const dashY = whiteY + 92 + gridPadTop + gridRows * rowStep - 6
     ctx.save()
     ctx.strokeStyle = '#D5DDD2'
     ctx.lineWidth = 2
@@ -290,20 +311,17 @@ function drawPosterCanvas(ctx: any, bgImg: any, card: ShareCardData) {
     ctx.restore()
 
     ctx.fillStyle = '#1C3B2E'
-    ctx.font = '24px sans-serif'
+    ctx.font = '23px sans-serif'
     honestLines.forEach((ln, idx) => {
-      ctx.fillText(ln, whiteX + padX, dashY + 34 + idx * 34)
+      ctx.fillText(ln, whiteX + padX, dashY + 32 + idx * 32)
     })
   }
 
-  // 6. 卡底极简落款（0 二维码）
-  ctx.fillStyle = 'rgba(244, 241, 233, 0.72)'
-  ctx.font = '22px sans-serif'
-  if (card.allergens) {
-    ctx.fillText(`过敏原：${card.allergens}`, 42, H - 30, W - 220)
-  }
-  const sign = 'meal by fa'
-  ctx.fillText(sign, W - 42 - ctx.measureText(sign).width, H - 30)
+  // 6. 卡底极简落款（过敏原归背面营养标）
+  ctx.fillStyle = 'rgba(244, 241, 233, 0.74)'
+  ctx.font = '21px ui-monospace, Menlo, monospace'
+  const sign = '发福 fafood · meal by fa'
+  ctx.fillText(sign, W - 36 - ctx.measureText(sign).width, H - 22)
 }
 
 async function exportPoster(): Promise<void> {
@@ -421,17 +439,18 @@ defineExpose({ exportPoster })
 <template>
   <view class="poster-wrap">
     <view class="poster">
-      <!-- 100% 满幅食物实拍背景 -->
-      <image
+      <!-- 100% 满幅食物实拍背景（用 backgroundPosition 保证小程序与导出画布 posY 一致） -->
+      <view
         v-if="card.coverPhotoDataUrl"
-        :src="card.coverPhotoDataUrl"
         class="bg-photo"
-        mode="aspectFill"
-        :style="{ objectPosition: '50% ' + posY + '%' }"
+        :style="{
+          backgroundImage: 'url(' + card.coverPhotoDataUrl + ')',
+          backgroundPosition: '50% ' + posY + '%'
+        }"
       />
       <view class="bg-grad" />
 
-      <!-- 顶栏角标 -->
+      <!-- 顶栏紧凑角标 -->
       <view class="top-row">
         <view class="pill">FAFOOD · {{ card.batchNo || card.cardCode }}</view>
         <view
@@ -445,7 +464,7 @@ defineExpose({ exportPoster })
         </view>
       </view>
 
-      <!-- 下半区：菜名+风味批注 -> Macro -> 骨架白卡+反焦虑实话 -->
+      <!-- 下半区：菜名+风味批注 -> 磨砂白卡 (P/C/F + 2×2 双列骨架 + 反焦虑实话) -> 极简落款 -->
       <view class="bottom-area">
         <view class="title-row">
           <text class="dish-title">{{ card.title }}</text>
@@ -460,37 +479,29 @@ defineExpose({ exportPoster })
           <text>{{ card.flavorNote }}</text>
         </view>
 
-        <view class="macros-line">
-          蛋白 {{ fmt(card.proteinG) }}g · 碳水 {{ fmt(card.carbG) }}g · 脂肪 {{ fmt(card.fatG) }}g
-        </view>
-
-        <!-- 94% 磨砂白底「这一盒的骨架比例」+ 反焦虑实话 -->
+        <!-- 94% 磨砂白底：Macro 顶行 + 四色条 + 2×2 双列食材克数 + 反焦虑实话 -->
         <view class="white-card">
           <view class="wc-head">
-            <text class="wc-title">这一盒的骨架比例</text>
+            <text class="wc-macros">蛋白 {{ fmt(card.proteinG) }}g · 碳水 {{ fmt(card.carbG) }}g · 脂肪 {{ fmt(card.fatG) }}g</text>
             <text class="wc-wt">熟重 {{ card.weightG }}g</text>
           </view>
 
-          <view v-if="card.components && card.components.length" class="seg-bar">
+          <view v-if="displayComponents.length" class="seg-bar">
             <view
-              v-for="(c, idx) in card.components"
+              v-for="(c, idx) in displayComponents"
               :key="idx"
               class="seg-item"
               :style="{ width: Math.max(4, c.pct) + '%', background: roleColor(c.role) }"
             />
           </view>
 
-          <view class="comp-list">
-            <view v-for="(c, idx) in card.components" :key="idx" class="comp-row">
+          <view v-if="displayComponents.length" class="comp-grid">
+            <view v-for="(c, idx) in displayComponents" :key="idx" class="comp-cell">
               <view class="comp-left">
                 <view class="comp-dot" :style="{ background: roleColor(c.role) }" />
                 <text class="comp-name">{{ c.name }}</text>
-                <text class="comp-role">{{ c.roleLabel }}</text>
               </view>
-              <view class="comp-right">
-                <text class="comp-grams">{{ c.grams }}g</text>
-                <text class="comp-pct">{{ c.pct }}%</text>
-              </view>
+              <text class="comp-grams">{{ c.grams }}g</text>
             </view>
           </view>
 
@@ -501,8 +512,7 @@ defineExpose({ exportPoster })
         </view>
 
         <view class="card-foot">
-          <text>{{ card.allergens ? '过敏原：' + card.allergens : '' }}</text>
-          <text class="brand-sign">meal by fa</text>
+          <text class="brand-sign">发福 fafood · meal by fa</text>
         </view>
       </view>
     </view>
@@ -526,7 +536,7 @@ defineExpose({ exportPoster })
   border-radius: 22px;
   overflow: hidden;
   background: linear-gradient(155deg, #104519 0%, #032C0A 65%, #021D06 100%);
-  padding: 16px;
+  padding: 12px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -539,6 +549,8 @@ defineExpose({ exportPoster })
   inset: 0;
   width: 100%;
   height: 100%;
+  background-size: cover;
+  background-repeat: no-repeat;
 }
 
 .bg-grad {
@@ -546,11 +558,11 @@ defineExpose({ exportPoster })
   inset: 0;
   background: linear-gradient(
     180deg,
-    rgba(3, 44, 10, 0.5) 0%,
-    rgba(3, 44, 10, 0.04) 24%,
-    rgba(3, 44, 10, 0.22) 42%,
-    rgba(3, 44, 10, 0.88) 62%,
-    rgba(3, 44, 10, 0.97) 100%
+    rgba(3, 44, 10, 0.34) 0%,
+    rgba(3, 44, 10, 0) 14%,
+    rgba(3, 44, 10, 0) 44%,
+    rgba(3, 44, 10, 0.80) 62%,
+    rgba(3, 44, 10, 0.96) 100%
   );
 }
 
@@ -568,11 +580,11 @@ defineExpose({ exportPoster })
 }
 
 .pill {
-  background: rgba(3, 44, 10, 0.72);
+  background: rgba(3, 44, 10, 0.68);
   color: #F4F1E9;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
-  padding: 5px 11px;
+  padding: 3px 9px;
   border-radius: 999px;
 }
 
@@ -593,88 +605,90 @@ defineExpose({ exportPoster })
 .bottom-area {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 5px;
 }
 
 .title-row {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
 }
 
 .dish-title {
-  font-size: 22px;
+  font-size: 19px;
   font-weight: 800;
-  line-height: 1.2;
+  line-height: 1.18;
   color: #FFFFFF;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.32);
 }
 
 .kcal-wrap {
   display: flex;
   align-items: baseline;
-  gap: 3px;
+  gap: 2px;
   flex-shrink: 0;
 }
 
 .kcal-num {
-  font-size: 30px;
+  font-size: 27px;
   font-weight: 900;
   line-height: 1;
   color: #73C308;
   font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.32);
 }
 
 .kcal-unit {
-  font-size: 12px;
-  color: rgba(244, 241, 233, 0.84);
+  font-size: 11px;
+  color: rgba(244, 241, 233, 0.88);
 }
 
 .flavor-note {
   border-left: 3px solid #73C308;
-  padding-left: 9px;
-  font-size: 13px;
-  line-height: 1.45;
-  color: rgba(244, 241, 233, 0.94);
-}
-
-.macros-line {
-  font-size: 13px;
-  font-weight: 600;
-  color: rgba(244, 241, 233, 0.9);
-  font-variant-numeric: tabular-nums;
+  padding-left: 8px;
+  font-size: 11.5px;
+  line-height: 1.36;
+  color: rgba(244, 241, 233, 0.95);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .white-card {
   background: rgba(255, 255, 255, 0.94);
   color: #032C0A;
-  border-radius: 16px;
-  padding: 12px 14px;
+  border-radius: 14px;
+  padding: 9px 11px;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 5px;
 }
 
 .wc-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 6px;
 }
 
-.wc-title {
-  font-size: 13px;
-  font-weight: 700;
+.wc-macros {
+  font-size: 11.5px;
+  font-weight: 800;
   color: #032C0A;
-}
-
-.wc-wt {
-  font-size: 12px;
-  color: #556A5E;
   font-variant-numeric: tabular-nums;
 }
 
+.wc-wt {
+  font-size: 10.5px;
+  color: #556A5E;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
 .seg-bar {
-  height: 9px;
+  height: 7px;
   border-radius: 999px;
   overflow: hidden;
   display: flex;
@@ -685,29 +699,32 @@ defineExpose({ exportPoster })
   height: 100%;
 }
 
-.comp-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+.comp-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 10px;
 }
 
-.comp-row {
+.comp-cell {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 12px;
+  gap: 4px;
+  font-size: 11px;
+  line-height: 1.25;
+  min-width: 0;
 }
 
 .comp-left {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
 }
 
 .comp-dot {
-  width: 9px;
-  height: 9px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   flex-shrink: 0;
 }
@@ -720,37 +737,19 @@ defineExpose({ exportPoster })
   white-space: nowrap;
 }
 
-.comp-role {
-  background: #EEF3EE;
-  color: #556A5E;
-  font-size: 11px;
-  padding: 1px 6px;
-  border-radius: 5px;
-  flex-shrink: 0;
-}
-
-.comp-right {
-  flex-shrink: 0;
-  margin-left: 8px;
-  font-variant-numeric: tabular-nums;
-}
-
 .comp-grams {
   font-weight: 700;
   color: #032C0A;
-}
-
-.comp-pct {
-  color: #556A5E;
-  margin-left: 4px;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
 }
 
 .honest-quote {
-  margin-top: 2px;
-  padding-top: 7px;
+  margin-top: 1px;
+  padding-top: 5px;
   border-top: 1px dashed #D5DDD2;
-  font-size: 12px;
-  line-height: 1.5;
+  font-size: 11px;
+  line-height: 1.4;
   color: #1C3B2E;
   font-weight: 500;
 }
@@ -758,9 +757,10 @@ defineExpose({ exportPoster })
 .card-foot {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  font-size: 12px;
-  color: rgba(244, 241, 233, 0.72);
+  justify-content: flex-end;
+  font-size: 10px;
+  line-height: 1.15;
+  color: rgba(244, 241, 233, 0.74);
 }
 
 .brand-sign {
