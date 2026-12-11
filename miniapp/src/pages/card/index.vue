@@ -77,6 +77,18 @@ async function onSavePoster() {
     exporting.value = false
   }
 }
+
+function onToggleSide() {
+  if (exporting.value) return
+  side.value = side.value === 'front' ? 'back' : 'front'
+  // #ifdef MP-WEIXIN
+  try {
+    ;(globalThis as any).wx?.vibrateShort?.({ type: 'light' })
+  } catch {
+    // 忽略不支持震动的机型
+  }
+  // #endif
+}
 </script>
 
 <template>
@@ -94,25 +106,20 @@ async function onSavePoster() {
     </view>
 
     <view v-else-if="card" class="stage">
-      <!-- 正反双面吊牌切换栏 -->
-      <view class="side-switch">
-        <view class="side-btn" :class="{ on: side === 'front' }" @click="side = 'front'">
-          正面 · 晒图餐卡
-        </view>
-        <view class="side-btn" :class="{ on: side === 'back' }" @click="side = 'back'">
-          背面 · 硬核营养标
+      <view class="card-flip-zone" @click="onToggleSide">
+        <MealCardPoster v-if="side === 'front'" ref="posterRef" :card="card" />
+        <MealNutritionFacts v-else ref="factsRef" :card="card" />
+        <view class="flip-hint">
+          <text class="flip-hint-text">轻点翻面 ↻</text>
         </view>
       </view>
 
-      <MealCardPoster v-if="side === 'front'" ref="posterRef" :card="card" />
-      <MealNutritionFacts v-else ref="factsRef" :card="card" />
-
-      <view class="actions">
-        <view class="act-btn lime" :class="{ disabled: exporting }" @click="onSavePoster">
+      <view class="actions" @click.stop>
+        <view class="act-btn lime" :class="{ disabled: exporting }" @click.stop="onSavePoster">
           {{ exporting ? '正在合成高清图…' : side === 'front' ? '保存正面 3:4 晒图卡' : '保存背面营养标到相册' }}
         </view>
         <!-- #ifdef MP-WEIXIN -->
-        <button class="act-btn ghost" open-type="share">转发给朋友</button>
+        <button class="act-btn ghost" open-type="share" @click.stop>转发给朋友</button>
         <!-- #endif -->
       </view>
     </view>
@@ -139,33 +146,34 @@ async function onSavePoster() {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 
-.side-switch {
+.card-flip-zone {
+  width: 100%;
   display: flex;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(244, 241, 233, 0.16);
-  border-radius: 999px;
-  padding: 4px;
-  gap: 4px;
+  flex-direction: column;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.14s ease;
 }
 
-.side-btn {
-  flex: 1;
-  height: 36px;
-  line-height: 36px;
-  border-radius: 999px;
-  text-align: center;
-  font-size: 13px;
-  font-weight: 600;
-  color: rgba(244, 241, 233, 0.72);
+.card-flip-zone:active {
+  transform: scale(0.992);
 }
 
-.side-btn.on {
-  background: #F4F1E9;
-  color: #032C0A;
-  font-weight: 700;
+.flip-hint {
+  display: flex;
+  justify-content: flex-end;
+  padding: 7px 6px 0;
+}
+
+.flip-hint-text {
+  font-size: 12px;
+  line-height: 1.2;
+  letter-spacing: 0.4px;
+  color: rgba(244, 241, 233, 0.5);
 }
 
 .state-box {
@@ -228,6 +236,7 @@ async function onSavePoster() {
   text-align: center;
   margin: 0;
   padding: 0 12px;
+  cursor: pointer;
 }
 
 .act-btn::after {
